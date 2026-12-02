@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeřáb v pohybu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: workshop instrument, calm and exact
+   IDEA: a crane operator's console looking into the hall
+   PICTURE: the hall girder with trolleys and swinging coils, live
+   COLOUR: crane yellow girder, steel greys, three series hues
+   TYPE: Barlow Condensed headings, Barlow body
+   LAYOUT: controls, big scene, two live charts, result table */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f4f3ef,#15181b);--panel:light-dark(#ffffff,#1e2226);--ink:light-dark(#16191c,#eceae4);
+ --mute:light-dark(#5d646b,#9aa2a9);--line:light-dark(#d9d7d0,#30363c);--steel:light-dark(#7d8790,#5f6a74);
+ --yellow:#f2b705;--yellow2:#c99400;--limit:#c62828;
+ --c0:#257de0;--c1:#f47230;--c2:#00a888}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,14px)}
+h1{font:700 clamp(32px,4.4vw,48px)/1.05 "Barlow Condensed",sans-serif;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px;max-width:70ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:none;color:var(--ink);font:600 15px Barlow,sans-serif;padding:0 14px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--yellow);color:#16191c}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 15px Barlow,sans-serif;border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer}
+.btn.play{background:light-dark(#16191c,var(--yellow));color:light-dark(#fff,#16191c);border-color:transparent;min-width:104px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--c0);outline-offset:2px}
+select{font:500 15px Barlow,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 10px}
+label.chk{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:500}
+label.chk input{width:20px;height:20px;accent-color:var(--yellow2)}
+.time{display:flex;gap:12px;align-items:center;flex:1 1 260px}
+.time input{flex:1;accent-color:var(--yellow2);height:44px}
+.clock{font:700 22px "Barlow Condensed",sans-serif;white-space:nowrap;min-width:72px;text-align:right}
+.scene{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.fig{position:relative}.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+#sc{height:420px}
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 20px}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;text-align:left;color:var(--ink);font:inherit}
+.chip[aria-pressed=false]{opacity:.45}
+.chip b{font:700 18px "Barlow Condensed",sans-serif;display:flex;align-items:center;gap:8px}
+.chip b i{width:14px;height:14px;border-radius:50%;display:inline-block}
+.chip dl{display:grid;grid-template-columns:auto 1fr;gap:0 10px;margin:6px 0 0;font-size:14px}
+.chip dt{color:var(--mute)}.chip dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.card h2{font:700 20px "Barlow Condensed",sans-serif;margin:0 0 2px}
+.card p{margin:0;color:var(--mute);font-size:14px}
+.ch{height:220px;margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:6px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:500;font-size:13px}
+.note{color:var(--mute);font-size:13px;margin-top:14px}
+.scroll{overflow-x:auto}
+@media(max-width:760px){.charts{grid-template-columns:minmax(0,1fr)}.chips{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Jeřáb v pohybu: kočka a kývající svitek</h1>
+<p class="sub">Přehrávání všech 9 simulací ze semestrální práce. Tři varianty jedné sady jedou přes sebe po stejném mostě, takže je hned vidět, která kývá víc.</p>
+
+<div class="bar">
+ <div class="seg" role="group" aria-label="Sada">
+  <button data-s="0" aria-pressed="true">A · síla</button>
+  <button data-s="1" aria-pressed="false">B · délka lana</button>
+  <button data-s="2" aria-pressed="false">C · hmotnost</button>
+ </div>
+ <button class="btn play" id="play">▶ Přehrát</button>
+ <button class="btn" id="rst">⟲ Od začátku</button>
+ <select id="spd" aria-label="Rychlost">
+  <option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+ </select>
+ <label class="chk"><input type="checkbox" id="zoom"> úhel zvětšit 5×</label>
+</div>
+<div class="bar">
+ <div class="time"><input type="range" id="tt" min="0" max="60" step="0.05" value="0" aria-label="Čas"><span class="clock" id="clk">0,0 s</span></div>
+</div>
+
+<div class="scene"><div class="fig" id="sc"><canvas id="cv"></canvas></div></div>
+<div class="chips" id="chips"></div>
+
+<div class="charts">
+ <div class="card"><h2>Úhel lana φ</h2><p>Červeně limit ±5°, šedě pásmo klidu ±0,25°.</p><div class="fig ch"><canvas id="c1"></canvas></div></div>
+ <div class="card"><h2>Poloha kočky x</h2><p>Cíl 10 m, tečka = okamžik zastavení pohonu.</p><div class="fig ch"><canvas id="c2"></canvas></div></div>
+ <div class="card"><h2>Hnací síla F</h2><p>Průběh síly, kterým pohon kočku rozjíždí a brzdí.</p><div class="fig ch"><canvas id="c3"></canvas></div></div>
+ <div class="card"><h2>Výsledky sady</h2><p>Stejná čísla jako v tabulce v práci.</p>
+  <div class="scroll"><table><thead><tr><th>varianta</th><th>T přesun</th><th>φ max</th><th>zbytek</th><th>F<sub>T</sub> max</th><th>T klid</th></tr></thead><tbody id="tb"></tbody></table></div>
+ </div>
+</div>
+<p class="note" id="msg">Načítám data simulací…</p>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const COL=['--c0','--c1','--c2'];
+let D=null,set=0,t=0,playing=false,last=0,vis=[true,true,true];
+const probe=document.createElement('span');probe.style.display='none';document.body.appendChild(probe);
+const css=n=>{probe.style.color='var('+n+')';return getComputedStyle(probe).color};
+const fmt=(v,d)=>v.toFixed(d).replace('.',',');
+
+function cur(){return D.v.slice(set*3,set*3+3)}
+function idx(){return Math.min(D.v[0].x.length-1,Math.round(t/D.dt))}
+function sample(a){const f=t/D.dt,i=Math.floor(f),j=Math.min(a.length-1,i+1),w=f-i;return a[Math.min(i,a.length-1)]*(1-w)+a[j]*w}
+
+function fit(c){const r=c.parentElement.getBoundingClientRect(),p=devicePixelRatio||1;
+ if(c.width!==Math.round(r.width*p)||c.height!==Math.round(r.height*p)){c.width=Math.round(r.width*p);c.height=Math.round(r.height*p)}
+ const g=c.getContext('2d');g.setTransform(p,0,0,p,0,0);return [g,r.width,r.height]}
+
+function drawScene(){
+ const vs=cur(),Lmax=Math.max(...vs.map(v=>v.L));
+ const Wb=$('sc').clientWidth,want=Math.round(Math.min(560,Math.max(240,36+(Lmax+1.6)*(Wb-40)/11.6+16)));
+ if(Math.abs($('sc').clientHeight-want)>2)$('sc').style.height=want+'px';
+ const [g,W,H]=fit($('cv'));g.clearRect(0,0,W,H);
+ const s=Math.min((W-40)/11.6,(H-52)/(Lmax+1.6)),x0=20+0.4*s,gy=36;
+ const X=m=>x0+m*s;
+ // floor and target
+ const fy=gy+ (Lmax+1.5)*s;
+ g.fillStyle=css('--line');g.fillRect(0,Math.min(fy,H-14),W,2);
+ g.strokeStyle=css('--mute');g.setLineDash([5,5]);g.beginPath();g.moveTo(X(10),gy+20);g.lineTo(X(10),Math.min(fy,H-14));g.stroke();g.setLineDash([]);
+ g.fillStyle=css('--mute');g.font='500 13px Barlow, sans-serif';g.textAlign='center';g.fillText('cíl 10 m',X(10),Math.min(fy,H-14)-6);g.fillText('start',X(0),Math.min(fy,H-14)-6);
+ // girder
+ g.fillStyle=css('--yellow');g.fillRect(0,gy-14,W,14);
+ g.fillStyle=css('--yellow2');for(let k=-1;k<W/24;k++){g.beginPath();g.moveTo(k*24,gy);g.lineTo(k*24+12,gy-14);g.lineTo(k*24+16,gy-14);g.lineTo(k*24+4,gy);g.fill()}
+ const z=$('zoom').checked?5:1;
+ vs.forEach((v,i)=>{ if(!vis[i])return;
+  const c=css(COL[i]),x=sample(v.x),ph=sample(v.ph)*Math.PI/180*z;
+  const cx=X(x),cy=gy+6,bx=cx+v.L*s*Math.sin(ph),by=cy+v.L*s*Math.cos(ph),r=Math.max(9,Math.min(26,s*0.32*Math.cbrt(v.m/1000)));
+  g.globalAlpha=0.92;
+  // rope
+  g.strokeStyle=css('--ink');g.lineWidth=1.6;g.beginPath();g.moveTo(cx,cy+10);g.lineTo(bx,by-r);g.stroke();
+  // trolley
+  g.fillStyle=c;g.beginPath();g.roundRect(cx-26,cy-4,52,16,4);g.fill();
+  g.fillStyle=css('--ink');[cx-16,cx+16].forEach(w=>{g.beginPath();g.arc(w,cy-4,4.5,0,7);g.fill()});
+  // coil
+  g.fillStyle=c;g.beginPath();g.arc(bx,by,r,0,7);g.fill();
+  g.fillStyle=css('--panel');g.beginPath();g.arc(bx,by,r*0.42,0,7);g.fill();
+  g.strokeStyle=css('--ink');g.lineWidth=1;g.beginPath();g.arc(bx,by,r,0,7);g.stroke();
+  g.globalAlpha=1;
+ });
+ if(z>1){g.fillStyle=css('--limit');g.font='600 13px Barlow, sans-serif';g.textAlign='right';g.fillText('úhel zobrazen 5× větší',W-12,gy+26)}
+}
+
+function chart(id,key,opt){
+ const [g,W,H]=fit($(id));g.clearRect(0,0,W,H);
+ const vs=cur(),L=42,R=10,T=8,B=24,pw=W-L-R,ph=H-T-B;
+ let lo=opt.lo,hi=opt.hi;
+ if(lo==null){lo=Infinity;hi=-Infinity;vs.forEach((v,i)=>{if(!vis[i])return;for(const a of v[key]){if(a<lo)lo=a;if(a>hi)hi=a}});const pad=(hi-lo)*0.08||1;lo-=pad;hi+=pad}
+ const X=s=>L+s/60*pw,Y=v=>T+(hi-v)/(hi-lo)*ph;
+ g.strokeStyle=css('--line');g.fillStyle=css('--mute');g.font='12px Barlow, sans-serif';g.lineWidth=1;
+ const step=opt.step;g.textAlign='right';
+ for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step){g.beginPath();g.moveTo(L,Y(v));g.lineTo(W-R,Y(v));g.stroke();g.fillText(fmt(v,opt.dp||0),L-6,Y(v)+4)}
+ g.textAlign='center';for(let s=0;s<=60;s+=10){g.fillText(s+' s',X(s),H-6)}
+ if(opt.band){g.fillStyle='rgba(128,128,128,.18)';g.fillRect(L,Y(opt.band),pw,Y(-opt.band)-Y(opt.band))}
+ if(opt.lim){g.strokeStyle=css('--limit');g.setLineDash([6,4]);[opt.lim,-opt.lim].forEach(v=>{g.beginPath();g.moveTo(L,Y(v));g.lineTo(W-R,Y(v));g.stroke()});g.setLineDash([])}
+ if(opt.goal!=null){g.strokeStyle=css('--mute');g.setLineDash([3,3]);g.beginPath();g.moveTo(L,Y(opt.goal));g.lineTo(W-R,Y(opt.goal));g.stroke();g.setLineDash([])}
+ vs.forEach((v,i)=>{if(!vis[i])return;const a=v[key];g.strokeStyle=css(COL[i]);g.lineWidth=1.6;g.beginPath();
+  const n=a.length,stepi=Math.max(1,Math.floor(n/pw/1.5));
+  for(let k=0;k<n;k+=stepi){const xx=X(k*D.dt),yy=Y(a[k]);k?g.lineTo(xx,yy):g.moveTo(xx,yy)}g.stroke();
+  if(opt.stop){const k=Math.round(v.ts/D.dt);g.fillStyle=css(COL[i]);g.beginPath();g.arc(X(v.ts),Y(a[Math.min(k,n-1)]),4,0,7);g.fill()}
+ });
+ g.strokeStyle=css('--ink');g.lineWidth=1.2;g.beginPath();g.moveTo(X(t),T);g.lineTo(X(t),T+ph);g.stroke();
+}
+
+function chips(){
+ const vs=cur(),i0=idx();
+ $('chips').innerHTML=vs.map((v,i)=>`<button class="chip" data-i="${i}" aria-pressed="${vis[i]}"><b><i style="background:var(${COL[i]})"></i>${v.n} · ${v.p}</b>
+ <dl><dt>poloha x</dt><dd>${fmt(sample(v.x),2)} m</dd><dt>rychlost</dt><dd>${fmt(sample(v.v),2)} m/s</dd>
+ <dt>úhel φ</dt><dd>${fmt(sample(v.ph),2)}°</dd><dt>tah v laně</dt><dd>${fmt(sample(v.T),0)} N</dd>
+ <dt>síla F</dt><dd>${fmt(v.F[i0],0)} N</dd><dt>stav</dt><dd>${t<v.ts?'jede':(t<v.tk?'stojí, kývá':'v klidu')}</dd></dl></button>`).join('');
+}
+function table(){
+ $('tb').innerHTML=cur().map(v=>`<tr><td>${v.n} ${v.p}</td><td>${fmt(v.ts,2)} s</td><td>${fmt(v.pm,2)}°</td><td>${fmt(v.pr,2)}°</td><td>${fmt(v.ft,0)} N</td><td>${fmt(v.tk,2)} s</td></tr>`).join('');
+}
+function render(){
+ if(!D)return;
+ $('tt').value=t;$('clk').textContent=fmt(t,1)+' s';
+ drawScene();chips();
+ chart('c1','ph',{lo:-6,hi:6,step:2,lim:5,band:0.25});
+ chart('c2','x',{lo:-0.5,hi:11,step:2,goal:10,stop:true});
+ chart('c3','F',{lo:-350,hi:350,step:150});
+}
+function loop(ts){
+ if(!playing)return;
+ if(last)t+=(ts-last)/1000*parseFloat($('spd').value);
+ last=ts;if(t>=60){t=60;playing=false;$('play').textContent='▶ Přehrát'}
+ render();if(playing)requestAnimationFrame(loop);
+}
+$('play').onclick=()=>{if(!D)return;playing=!playing;$('play').textContent=playing?'❚❚ Pauza':'▶ Přehrát';if(playing){if(t>=60)t=0;last=0;requestAnimationFrame(loop)}};
+$('rst').onclick=()=>{t=0;last=0;render()};
+$('tt').oninput=e=>{t=parseFloat(e.target.value);last=0;render()};
+$('zoom').onchange=render;
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{set=+b.dataset.s;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));vis=[true,true,true];table();render()});
+$('chips').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;const i=+c.dataset.i;vis[i]=!vis[i];if(!vis.some(Boolean))vis[i]=true;render()};
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'&&e.target.tagName!=='BUTTON'){e.preventDefault();$('play').click()}});
+const ro=new ResizeObserver(()=>render());ro.observe(document.body);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',render);new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+fetch('data.json').then(r=>r.json()).then(j=>{D=j;$('msg').textContent='Data: lineární model z práce (Runge–Kutta 4, krok 2 ms), pro animaci každých 0,05 s. Mezerník spustí nebo zastaví přehrávání. Kliknutím na kartu varianty ji skryješ.';table();render()})
+ .catch(()=>{$('msg').textContent='Data simulací se nepodařilo načíst.'});
+}
+</script>
+</body>
+</html>
